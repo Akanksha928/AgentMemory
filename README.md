@@ -1,298 +1,250 @@
-
 # AgentMemory
 
-**Your agent changes. Your context shouldn't.**
+[![PyPI RC4](https://img.shields.io/badge/PyPI-0.1.0rc4-147d68)](https://pypi.org/project/agentmemory-local/0.1.0rc4/) [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab)](https://pypi.org/project/agentmemory-local/0.1.0rc4/) [![CI](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/emirhannavdar/AgentMemory/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-555)](LICENSE)
 
-Save a decision in one coding session, resume it in another and see when the supporting files change. AgentMemory stores the project history in local SQLite.
+**Help your coding agent check past decisions before editing a file.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
-![Status](https://img.shields.io/badge/Status-Early%20Development-orange)
-![Local First](https://img.shields.io/badge/Local--First-Yes-success)
-![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
+Before your first saved conversation, AgentMemory can trace a dependency change to a commit in your repository. Review the evidence, save your reasoning and pass the decision to another session. If a supporting file changes, the next agent gets a review flag.
 
----
+[What’s new in RC4](#before-you-change-the-cache) · [Quick start](#quick-start) · [Connect an agent](#connect-an-agent) · [Session handoff](#try-a-handoff) · [Contribute](#contribute) · [Discussions](https://github.com/emirhannavdar/AgentMemory/discussions)
 
-## Start with Codex
+## Before you change the cache
 
-Open your Git project in local Codex and send this request:
+**[RC4 is on PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc4/).** Imagine a new session suggests adding Redis to speed up the catalog. A teammate already tried that and reverted it after an offline worker failed. How would the agent know?
+
+1. **Get oriented.** After you scan the worktree, `git_onboarding` gives the agent a map of the project from the saved snapshot.
+2. **Check the files.** `git_preflight` can surface the reversal, a linked error and the test that imports the renamed module. Check the commit and the saved rationale before reintroducing Redis. A revert alone cannot explain why it happened.
+3. **Pass the decision forward.** Link the decision to a checkpoint. Another session using the same database can resume it. A changed manifest flags the decision for review. Linked worktrees share decisions but scan separately. An independent clone starts with its own memory.
+
+After [installation](#quick-start), try the CLI equivalents in your project. Substitute paths that exist in your checkout.
+
+```sh
+agentmemory git scan --limit 200
+agentmemory git onboarding
+agentmemory git preflight --file services/catalog.py --file pyproject.toml
+```
+
+![Review a changed manifest, an offline worker failure and a catalog test in the local RC4 dashboard](docs/assets/rc4-preflight.png)
+
+For an agent, start with `git_onboarding` and request `git_preflight` for the files you plan to edit. Both read the local scan. The operator decides when to refresh it. [CLI and dashboard guide](docs/preflight.md) · [Eight measured scenarios](docs/preflight-benchmark.md)
+
+## Why did we remove Redis?
+
+Imagine joining a project and asking your agent to add caching. It finds Redis in the Git log. Should it bring Redis back?
+
+| What your agent can check | Evidence in this example |
+| --- | --- |
+| What changed? | One commit added Redis to the cache package. A later commit reverted that change. Both appear in the timeline below. |
+| What does the project use today? | The scanned `pyproject.toml` no longer lists Redis. The cache module imports SQLite. |
+| Why was Redis removed? | **Reason unknown.** The revert gives no explanation. |
+| What should the agent remember? | You review the evidence and decide whether to save a decision, link an existing one or dismiss the finding. |
+
+![AgentMemory scans a demo project, finds the Redis revert and records a reviewer’s decision to keep SQLite](docs/assets/git-intelligence.gif)
+
+[Watch the 21-second MP4](docs/assets/git-intelligence.mp4) · [Reproduce the example in a temporary repo](docs/redis-walkthrough.md) · [Static timeline](docs/assets/redis-timeline.png)
+
+**What happens a month later?** If someone changes a file attached to a decision, AgentMemory flags it as `needs_review` and withholds the old text from the agent. You can inspect the original in the dashboard and decide what still applies.
+
+## What changed while your agent was away?
+
+You saved a checkpoint before moving the catalog cache to SQLite. Three commits later, the original file is gone. Should the next agent recreate it?
+
+In this sample project, open **Sessions**, select the latest checkpoint and expand **View changes**. You can see that `cache.py` moved to `services/catalog.py`. Two decisions cite files that changed. Review their evidence before resuming work.
+
+| Since the checkpoint | Between two saved Git scans |
+| --- | --- |
+| ![Session summary with three commits, the cache rename and two decisions to review](docs/assets/rc3-session.png) | ![Changes tab showing the old module removed, a changed manifest, the new module and its test](docs/assets/rc3-changes.png) |
+
+**Git Intelligence → Code map** shows the two exact renames and the commit behind each one. **Packages** shows which workspace members might need testing. RC3 reads npm, pnpm and uv workspace declarations.
+
+<details>
+<summary>See the rename history and the catalog’s dependencies</summary>
+
+In **Git Intelligence → Changes**, compare two scans made with the same settings after different commits. Then open the current file in **Code map**. The newest move appears first. Follow both commits back to the original file.
+
+![File history from cache.py through services/cache.py to services/catalog.py](docs/assets/rc3-history.png)
+
+In **Packages**, select `catalog`. The left side shows which apps and packages use it. The right side shows its four direct dependencies. On small screens, use the lists below the package selector.
+
+![Admin, mobile, web and checkout use catalog, which depends on pricing, cache, types and storage](docs/assets/rc3-packages.png)
+
+</details>
+
+[Try these workflows in the CLI](docs/git-history-intelligence.md#rc3-workflows) · [Request changes over MCP](docs/MCP.md#rc3-optional-git-context)
+
+In [eight controlled questions](docs/git-context-benchmark.md), 2,048 bytes per answer kept all 12 scored facts. At 1,024 bytes three facts were missing, including two commit citations.
+
+## Quick start
+
+Use Python 3.12+, Git and [uv](https://docs.astral.sh/uv/). Run these commands in a Git project with at least one commit. You can try the dashboard without an agent account. For an isolated test, use the [Redis walkthrough](docs/redis-walkthrough.md).
+
+```sh
+uv tool install agentmemory-local==0.1.0rc4
+agentmemory doctor --mcp
+agentmemory git scan --dry-run
+agentmemory git scan --limit 200
+agentmemory dashboard
+```
+
+Open **Git Intelligence → Timeline** and filter by **dependency**. An empty list is possible when no supported manifest changed in the scan window. Keep the dashboard URL private. Stop the server with **Ctrl+C**.
+
+## Try Git Intelligence
+
+The scan reads committed files at HEAD and up to 200 reachable commits by default. Observations stay in local SQLite. Each linked worktree has a separate scan. Run `agentmemory git findings --kind dependency` to inspect the evidence in your terminal. Use `agentmemory git scan --uncommitted` for a temporary preview of tracked edits and newly staged files.
+
+To remove derived scans and review links across the project’s worktrees, run `agentmemory git clear` and confirm. Saved decisions remain.
+
+Once you [connect an agent](#install), try this read-only prompt.
+
+> Before editing the cache module, use git_overview and git_findings to check what changed. Cite the relevant files and commits. Tell me which decisions are confirmed and which questions are still open. Do not modify anything.
+
+[How scans work and what they skip](docs/git-history-intelligence.md) · [Measured results on synthetic repositories](docs/git-discovery-benchmark.md)
+
+## Why use it?
+
+| When you… | AgentMemory helps you… |
+| --- | --- |
+| Switch agents or start a fresh chat | Resume a checkpoint with the objective, completed work, next steps, blockers and linked decisions. |
+| Work on two branches at once | Share memory across linked Git worktrees. An independent clone gets separate memory, even on the same machine. |
+| Find two answers to the same question | Compare conflicting values recorded under one decision key. Keep one and archive the alternatives without losing revisions. |
+| Hit a familiar error | Search for the solution that worked in this project. |
+| Need a smaller context | Limit the response size and inspect estimated savings from local usage counters. |
+
+The CLI, dashboard and MCP server share a local SQLite database. You choose what to save. There is no background chat scraping, hosted memory service or required embedding API.
+
+![AgentMemory — Local project memory for coding agents](docs/assets/banner.png)
+
+## Install
+
+**Python 3.12+ · Git · Windows, Linux and macOS**
+
+[PyPI RC4](https://pypi.org/project/agentmemory-local/0.1.0rc4/) · [Release notes](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc4)
+
+### Connect an agent
+
+After the [quick start](#quick-start), run the following inside the target project. Replace `codex` with `claude` or `cursor` for another client.
+
+```sh
+agentmemory setup --client codex
+agentmemory doctor --mcp
+```
+
+Restart the client and approve the server if prompted. Open **Agents** to inspect the worktree and database. RC4 exposes twelve MCP tools, including two read-only Git reports. Check the client separately by asking it to read a finding.
+
+| Purpose | MCP tools |
+| --- | --- |
+| Review a project or proposed edit (RC4) | `git_onboarding`, `git_preflight` |
+| Read a saved Git scan | `git_overview`, `git_findings`, `git_explain` |
+| Remember decisions | `memory_store`, `memory_get`, `memory_search` |
+| Reuse fixes | `error_store`, `error_search` |
+| Hand off a session | `session_checkpoint`, `session_resume` |
+
+[Tool arguments](docs/MCP.md#tool-arguments) · [Setup guide](docs/agent-setup.md) · [Troubleshooting](docs/diagnostics.md) · [Uninstall](docs/uninstall.md)
+
+### Other install options
+
+- **pip** — Run `python -m pip install agentmemory-local==0.1.0rc4` in a dedicated virtual environment. Keep the environment installed.
+- **Upgrade from an earlier RC** — Back up your database, then run `uv tool install --upgrade agentmemory-local==0.1.0rc4` if you used uv. Restart the client, check `agentmemory doctor --mcp` and refresh older Git scans once.
+- **Agent-assisted source install** — Open your target project in a coding agent that can run local commands and send the prompt below. This installs the repository version, which may differ from the pinned package.
 
 ```text
 Install AgentMemory in the current Git project from https://github.com/emirhannavdar/AgentMemory
 ```
 
-Review any setup approvals and start a fresh session after registration. Ask Codex to save a decision and a checkpoint with the next step and return the checkpoint ID. In another session, ask it to call `session_resume` with that checkpoint ID. [Setup guide and Claude Code instructions](docs/agent-setup.md)
+### Supported agents
 
-### Release candidate
+| Client | Setup option | Verified scope |
+| --- | --- | --- |
+| Codex | `--client codex` | RC4 handoff verified across two live Windows sessions. Package checks passed on Windows, Linux and macOS. |
+| Claude Code | `--client claude` | Configuration and stdio checked. Live sign-in test pending. |
+| Cursor | `--client cursor` | Workspace configuration and stdio checked. Live editor test pending. |
 
-The package is `agentmemory-local` and the CLI is `agentmemory`. After [the RC appears on PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc1/), install it with `uv tool install agentmemory-local==0.1.0rc1` or `python -m pip install agentmemory-local==0.1.0rc1` in a virtual environment. Run `agentmemory setup --client codex` in your project. Until then, use the checkout instructions below.
+## Try a handoff
 
-## Quick start from source
+Use a disposable Git project with at least one commit. Replace `auth.py` with an existing, non-sensitive source file.
 
-With Git and uv installed, run these commands in an AgentMemory checkout. The named demo uses its own project scope.
+**First session**
 
-```sh
-uv sync --locked --python 3.12
-uv run agentmemory doctor --mcp
-uv run agentmemory add --project demo --title "Use SQLite" --body "Keep project data local."
-uv run agentmemory health --project demo
-uv run agentmemory dashboard --project demo
-```
+> Use AgentMemory to save the decision “Cache permission checks per request” with auth.py as evidence. Create a checkpoint linked to that decision. The next step is to test cache invalidation. Give me the checkpoint ID.
+
+**Fresh session in the same project**
+
+> Use AgentMemory session_resume with checkpoint_id YOUR_CHECKPOINT_ID and include_changes set to true. Summarize committed changes, tell me which evidence to review and suggest the next step.
+
+Change the evidence file and commit the edit in your disposable project. Try the same prompt again. Look for `needs_review` in the returned decision. The checkpoint still tells you what to do next. [MCP tools and context budgets](docs/MCP.md) · [Watch the Codex handoff](docs/assets/codex-handoff.mp4)
 
 ## Open the local dashboard
 
-![Local dashboard with synthetic project decisions](docs/assets/dashboard.png)
+Run `agentmemory dashboard` in the target worktree. Keep the private browser link to yourself. Stop the server with **Ctrl+C**.
 
-### Review memory health
+**Which agents share my decisions?** Choose **Quick start → View agents** or open **Agents** from the sidebar. Compare the active Git worktree and SQLite file with the local Codex, Claude Code and Cursor registrations. Switching accounts in your client leaves that local memory in place. [Separate work and personal memory](docs/agent-setup.md#separate-work-and-personal-memory) with different clones and database files.
 
-Open **Memory health** to inspect conflicts, similar pairs, Git evidence, archive suggestions, backups and database integrity. Select a finding to review its records. From the CLI, use `agentmemory health --json`. [Read the report and benchmark methodology](docs/memory-health.md)
+**Dashboard examples.** The screenshots below use a sample project with simulated activity. Usage estimates vary by project.
 
-![Health report and conflict review](docs/assets/memory-health.png)
+![Dark overview showing a checkpoint, a decision linked to auth.py, usage estimates and health checks](docs/assets/dashboard.png)
 
-### Extend the dashboard
+Choose **Copy prompt** to take a checkpoint into a new session. Use **Ctrl+K** or **Cmd+K** to find a decision, session or saved fix.
 
-Open **Plugins** to import and enable a [local TOML rule or template](docs/plugins.md). Try [the evidence check](examples/plugins/require-evidence.toml) to find decisions without source references. Plugins start disabled.
+![Recorded dashboard walkthrough showing the review filter, changed file evidence, checkpoint details and prompt copy](docs/assets/handoff.gif)
 
-![Installed TOML plugins](docs/assets/plugins.png)
+<details>
+<summary>Light theme, health checks and local plugins</summary>
 
-### Start the server
+![Light dashboard overview](docs/assets/dashboard-light.png)
 
-Run this in your Git worktree with AgentMemory installed:
+Filter **Memory Health** to inspect conflicting values, changed Git evidence and custom findings.
 
-```sh
-agentmemory dashboard
-```
+![Memory Health with Git evidence and a conflict expanded](docs/assets/memory-health.png)
 
-From an AgentMemory source checkout, use `uv run agentmemory dashboard`. The browser opens a private loopback link. Keep that link private and press Ctrl+C in the terminal to stop the server. Use `--no-open` to print the link, or `--db PATH --project NAME` to open an existing named project.
+Import a [TOML rule](examples/plugins/require-evidence.toml) to highlight missing evidence. Review it before enabling it.
 
-Search decisions, inspect their revisions and source evidence, browse session checkpoints and compare conflicting decisions. You can add, archive and restore decisions. Refresh to load changes made by your agents. The dashboard reads the selected project's records into the browser and filters them locally.
+![Local health rules and export templates](docs/assets/plugins.png)
 
-Open an active decision and select **Edit decision** to change its title or text. **Save changes** preserves the previous version in history and keeps the Git evidence and conflict key/value. If another writer updated the record, copy your draft, refresh and reopen it before retrying.
-
-In **Conflicts**, open a decision and compare the alternatives for its key. Confirm **Keep** to archive the listed alternatives together. This preserves their revisions and keeps decisions that agree with the selected value. Restore an alternative from **Archive** to undo its removal.
-
-Open **Storage & backups** below the record list to see per-project record counts and payload sizes. Choose **Create project backup** for a local SQLite snapshot. **Restore copy** creates a new database and shows its path. Open it with `agentmemory dashboard --db "<restored path>"` in the same worktree, adding the same `--project` for named projects. [Backup and restore guide](docs/database-backup.md)
-
-In **Storage & backups → Automatic backups**, choose Hourly, Daily or Weekly and select **Save schedule**. The dashboard or the MCP server for the same project must be running. The next launch catches up on a missed backup. AgentMemory keeps the latest seven automatic copies separately from manual backups. [Scheduling and retention](docs/database-backup.md#automatic-project-backups)
-
-### Project settings
-
-Open **Project settings** below the record list. **Save preferences** applies the following choices to this database path and project. Linked Git worktrees share preferences. A different clone or restored database path starts with its own defaults.
-
-- **Archiving** sets the review age in days. Automatic archiving is off by default. Enable it to archive eligible decisions at that age on subsequent dashboard launches. Saving preferences never archives records immediately.
-- **Dashboard search** matches an exact phrase or all terms in any order. Choose a default sort order for the record list. CLI and MCP retrieval are unchanged.
-- **Privacy** keeps search text out of the browser address by default. Enabling it can expose queries in browser history and copied links. Turn off local MCP counters to stop future recording for this Git project. Existing totals remain available. The server environment override `AGENTMEMORY_USAGE=0` takes precedence.
-
-Use **Save schedule** separately to update automatic backups. Both the settings panel and **Storage & backups** manage the same schedule. Preferences live in the local AgentMemory data directory in `preferences.sqlite3` and stay outside memory snapshots.
+</details>
 
 ### Review old decisions
 
-Open **Archive suggestions** below the record list to review eligible decisions, oldest first. The default threshold is 90 days. Select a decision to inspect its history before archiving it. Restore it from **Archive** to make it active again.
+Start with [archive suggestions](docs/dashboard.md#review-old-decisions). Revisions survive archiving. The [backup guide](docs/database-backup.md) explains how to restore a separate database. Scheduled backups run while the dashboard or MCP server is active.
 
-Age starts at creation and resets on an edit, an exact duplicate save or a restore. Reads and searches leave it unchanged. Decisions with an unknown age, a decision key, Git evidence (including earlier revisions) or any checkpoint reference stay protected. Pre-upgrade decisions remain undated until the next qualifying write.
+### Export project decisions
 
-Run `agentmemory cleanup --days 90` for a read-only preview. Add `--apply` to recheck eligibility under a write lock and archive the current matches together. This never permanently deletes records. Both commands support `--db` and `--project`.
-
-For a single launch, run `agentmemory dashboard --auto-archive-days 180`. This overrides the saved startup policy once. The review list continues to use the saved threshold. The standalone cleanup command keeps its own 90-day default.
-
-## Track MCP usage
-
-Restart the AgentMemory MCP server after upgrading. Run `agentmemory dashboard` in the same Git worktree with the same database and open **Usage**. Choose today or the last 7, 30 or 90 UTC days. **Download CSV** exports the selected period by day and tool.
-
-The report counts successful MCP calls and compares response text before and after context budgeting. Token estimates use four UTF-8 bytes per token. Actual tokenization and provider billing vary. Reporting starts with new calls. Set `AGENTMEMORY_USAGE=0` in the MCP server environment to disable collection. [Measurement and privacy details](docs/MCP.md#usage-reports)
-
-## Recall errors and related decisions
-
-Open **Errors** in the dashboard to save an error and the solution that worked, or use the CLI:
-
-```sh
-agentmemory error-add --error "Database is locked" --solution "Close the second writer"
-agentmemory error-search --query "locked"
-agentmemory error-search --similar --query "SQLite busy at line 105"
-agentmemory similar --id 1
-```
-
-Error memory is explicit and project-scoped. Repeating the same pair reuses its ID. Search checks all supplied words against the error and solution. Agents can use `error_store` and `error_search` over MCP.
-
-Open an entry in **Errors** and choose **Edit error** or **Delete error**. If another session changed the entry, refresh and review the latest version first. Edits keep the ID and replace the previous text without revision history. Deletion requires confirmation and permanently removes the pair from the current database. Existing backups remain unchanged.
-
-Use the ID returned by `error-search` to update either field or both. Only run the final command if you intend to delete the entry.
-
-```sh
-agentmemory error-update --id 1 --solution "Commit the open transaction before retrying"
-agentmemory error-update --id 1 --error "SQLite database is locked"
-agentmemory error-delete --id 1 --yes
-```
-
-For an unfamiliar message, open **Errors → Find similar** or pass `--similar`. This compares error messages by word overlap, ignoring common variable details such as line numbers, process IDs, ports and long hex addresses. Remaining numeric codes must agree. A score measures shared words, not the likelihood that the fix works. Opening a saved error also shows related solutions.
-
-Open an active decision for up to five similar records. The score uses distinct words in the title and body, with case and Unicode normalization. Suggestions require two shared words and at least 70% Sørensen–Dice overlap. You decide whether to archive a record.
-
-The dashboard's **Priority** order uses references in the last 20 project checkpoints. A reference earns 20 points in the latest checkpoint down to one in the oldest. Lexical, semantic and hybrid search give matching decisions a boost of up to three rank positions. Archived searches retain their original order.
-
-## Export project decisions
-
-In the dashboard, open **Decisions → Export** and choose Markdown or JSONL. The download includes eligible decisions from the entire project, even when a search filter is active. The dialog reports how many records were skipped. Enabled templates are available in the same dialog.
-
-Run in a Git worktree, or pass `--project NAME` for a named project. Choose a new output path. The default format is Markdown.
-
-```sh
-agentmemory export --output decisions.md
-agentmemory export --format jsonl --output decisions.jsonl
-```
-
-Only active decisions that pass the evidence and conflict checks are exported. The command reports how many need review. It creates no file when there are no eligible decisions. If a credential pattern is detected in a selected record, the entire export stops.
-
-### Local export plugins
-
-For a compact decision index, save this as `index.toml`:
-
-```toml
-version = 1
-template = "[$id] $title"
-```
-
-Run `agentmemory export --plugin index.toml --output index.txt`. Each record supplies `$id`, `$title` and `$body`. Use `$$` for a literal dollar sign. The renderer adds a newline after each record. Version 1 templates use UTF-8 TOML up to 16 KiB and require an explicit path. The output is a plaintext snapshot. Use [database backup](docs/database-backup.md) to preserve full history and checkpoints.
-
-## Use Cursor
-
-From the target Git worktree with AgentMemory installed, run `agentmemory setup --client cursor`. Reload the workspace and enable the AgentMemory server if prompted. Ask Cursor to call `memory_search` for a known project decision. [Setup guide](docs/agent-setup.md)
-
-## See a handoff
-
-![Codex saves a SQLite decision, recovers it in a fresh session, flags changed evidence and keeps an independent clone isolated.](docs/assets/codex-handoff.gif)
-
-This animation illustrates a synthetic project using direct MCP calls through Codex App Server. [Watch the MP4](docs/assets/codex-handoff.mp4) · [Run the demo locally](docs/preview-release.md#verify-handoff-without-model-usage)
+Use **Decisions → Export** for Markdown or JSONL. Review the [export rules](docs/dashboard.md#export-project-decisions) before sharing the result.
 
 ## How it works
 
-A project-bound MCP stdio server and the CLI use the same local SQLite store. Agents save decisions and checkpoints explicitly. Linked worktrees share a project identity. Independent clones start with separate memory. File hashes and Git history help identify stale evidence before a handoff.
+- **Storage** — SQLite with FTS5 for text search. Optional [semantic and hybrid search](docs/semantic-search.md) runs locally on CPU.
+- **Retrieval** — MCP clients share project-scoped tools. [Git evidence and decision history](docs/decision-revisions.md) help you review older choices.
+- **Privacy** — The agent can send retrieved content to its model provider. Secret filtering is best effort. Keep databases, backups, exports and dashboard links private. [Security policy](SECURITY.md)
+- **Usage** — Estimates use four UTF-8 bytes per token for MCP response text. Actual token counts and billing depend on your model. [Measurement details](docs/MCP.md#usage-reports)
 
-The default search engine uses SQLite FTS5. Optional [semantic and hybrid search](docs/semantic-search.md) runs locally on CPU. No paid embedding API or central service is required. AgentMemory uses Python 3.12+, Typer, Pydantic and the MCP Python SDK.
+[Dashboard and CLI guide](docs/dashboard.md) · [Memory Health](docs/memory-health.md) · [Plugins](docs/plugins.md) · [Architecture and research](docs/README.md)
 
-## Roadmap
+## Contribute
 
-### Phase 0 — Research and Design
+Pick a small change, check the discussion on the issue and follow the [fork-to-PR guide](CONTRIBUTING.md#first-contributions).
 
-- [x] Analyze existing AI memory solutions.
-- [x] Identify limitations and opportunities.
-- [ ] Validate project differentiation.
-- [x] Review MCP and Agent Skills standards.
-- [ ] Validate project and package naming.
-- [x] Define the initial architecture.
-- [x] Document proposed architectural decisions.
+| Start with | Task |
+| --- | --- |
+| An MCP test | [#58 — Test invalid preflight requests over stdio](https://github.com/emirhannavdar/AgentMemory/issues/58) |
+| A regression test | [#40 — Check the co-change boundary at 50 and 51 files](https://github.com/emirhannavdar/AgentMemory/issues/40) |
+| A CLI improvement | [#59 — Reproduce MCP byte budgets from the terminal](https://github.com/emirhannavdar/AgentMemory/issues/59) |
 
-### Phase 1 — Memory Core
+For a deeper Git challenge, add a test for a reused file name or a workspace with ambiguous package references. Check the [contribution map](CONTRIBUTING.md#contribution-map) for more options.
 
-- [x] SQLite database schema.
-- [x] Decision CRUD, revision history, archiving, backup and restore.
-- [x] Project isolation.
-- [x] SQLite FTS5 search.
-- [x] Command-line interface and diagnostics.
-- [x] Core and integration tests on Windows.
-- [ ] Linux and macOS verification.
+[Good first issues](https://github.com/emirhannavdar/AgentMemory/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) · [Help wanted](https://github.com/emirhannavdar/AgentMemory/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) · [Ask a question](https://github.com/emirhannavdar/AgentMemory/discussions/categories/q-a)
 
-### Phase 2 — Agent Integration
+One useful contribution is a case where your agent **should have questioned an old decision**. Can you reproduce it with two small files and a checkpoint? Share the expected behavior, the actual result and your OS and client versions in a [sanitized issue](https://github.com/emirhannavdar/AgentMemory/issues/new). Never include private project data or credentials.
 
-- [x] MCP stdio server.
-- [ ] Authenticated Claude Code handoff.
-- [x] Live Codex handoff on Windows.
-- [x] Session persistence and restoration.
-- [x] Shared memory across Codex and the MCP SDK test client.
-- [ ] Validate handoff across additional coding agents.
+Other useful starting points include a live Claude Code or Cursor handoff report, a new [TOML plugin example](examples/plugins), or a regression test for worktree isolation. [Contribution guide](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP.md)
 
-### Phase 3 — Intelligent Memory
+To work on the source, run these commands from the AgentMemory checkout.
 
-- [x] Local semantic and hybrid search with a SQLite vector cache.
-- [x] Automatic checkpoint-based prioritization.
-- [x] Context optimization.
-- [x] Exact decision deduplication and similar decision suggestions.
-- [x] Project-scoped error and solution recall.
-- [x] Dashboard conflict resolution with reversible archiving.
-- [x] Decision conflict detection.
-- [x] Git and file evidence integration.
-- [x] Local retrieval benchmark fixture.
-- [ ] Independent and larger retrieval benchmarks.
+```sh
+uv sync --locked --python 3.12
+uv run pytest -q
+uv run agentmemory dashboard --project demo
+```
 
-### Phase 4 — Open Source Release
+The named demo is separate from Git memory. Start without `--project` in a Git worktree to see MCP usage for that project.
 
-- [x] Installation documentation.
-- [x] Usage examples.
-- [x] Demo GIF and video.
-- [ ] PyPI distribution.
-- [ ] GitHub Releases.
-- [x] Contribution guidelines.
-- [x] Automated CI checks.
-- [ ] Security review.
-
-### Phase 5 — Ecosystem and Growth
-
-- [x] Cursor workspace MCP registration.
-- [ ] Additional agent integrations.
-- [x] Local TOML export plugins and health rules.
-- [x] Read-only CLI and dashboard health reports.
-- [x] Local memory dashboard.
-- [x] Token efficiency benchmarks.
-- [ ] Community-driven development.
-
-## Supported Agents
-
-| Agent | Integration | Status |
-|---|---|---|
-| Claude Code | MCP | Connection checked. Authenticated handoff pending. |
-| OpenAI Codex | MCP | Live read, write and resume verified on Windows |
-| Cursor | MCP | Workspace registration and stdio tested on Windows. Live editor handoff pending. |
-| Other MCP-compatible agents | MCP | Planned |
-
-AgentMemory is designed to remain independent of any individual AI provider.
-
-## Project Status
-
-The Codex preview candidate is local. Earlier package checks covered Windows, Ubuntu on WSL2 and macOS. See the [candidate checklist](docs/preview-release.md) for current evidence and outstanding checks. [Detailed project status](docs/PROJECT_STATUS.md)
-
-Install from a source checkout with `uv sync --locked`, then run `uv run agentmemory doctor`. [Installation diagnostics](docs/diagnostics.md) · [MCP setup](docs/MCP.md) · [Search guide](docs/semantic-search.md)
-
-## Security and Privacy
-
-Keep local databases, plaintext exports, backups and dashboard links private. Agents may send retrieved content to a model provider. Secret filtering is best effort. See the [security policy](SECURITY.md) for trust boundaries and private reporting.
-
-## Contributing
-
-See the [contribution guide](CONTRIBUTING.md) for local setup, tests and bug reports. The [removal guide](docs/uninstall.md) covers MCP registration and local data.
-
-Contributions are welcome, including:
-
-- Architecture proposals.
-- Research and competitive analysis.
-- Feature suggestions.
-- Bug reports.
-- Agent integrations.
-- Documentation improvements.
-- Security reviews.
-- Performance optimizations.
-- Testing and benchmarks.
-
-If you are interested in contributing, feel free to open an issue to discuss your ideas before starting a major implementation.
-
-## Support the Project
-
-If you believe AI coding agents should have persistent, portable, and developer-owned memory:
-
-- Star this repository.
-- Share the project with other developers.
-- Suggest features or improvements.
-- Join the development effort.
-
-Every contribution helps shape the future of AgentMemory.
-
-## License
-
-AgentMemory is intended to be released under the MIT License.
-
-See the [LICENSE](LICENSE) file for details.
-
----
-
-**AgentMemory — One project. One memory. Multiple agents.**
-
-Built for developers. Designed for AI agents. Owned by you.
+[MIT license](LICENSE) · [Inter font license](src/agentmemory/dashboard/Inter-OFL.txt)

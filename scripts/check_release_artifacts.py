@@ -33,7 +33,7 @@ with LocalServer(Dashboard(Path.cwd(), "package-probe", Path(os.environ["AGENTME
     thread = Thread(target=http.serve_forever, daemon=True)
     thread.start()
     try:
-        for route in ("/", "/plugins.js", "/health.js", "/dashboard.css"):
+        for route in ("/", "/preflight.js", "/git-decisions.js", "/git-analysis.js", "/git-analysis.css", "/packages.js", "/file-history.js", "/git-comparison.js", "/session-changes.js", "/package-graph.js", "/plugins.js", "/health.js", "/dashboard.css"):
             with urlopen(f"http://{http.host}{route}", timeout=5) as response:
                 assert response.status == 200 and response.read()
     finally:
@@ -48,12 +48,24 @@ async def verify():
     )
     async with Client(parameters, read_timeout_seconds=20) as client:
         tools = {item.name for item in (await client.list_tools()).tools}
-        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search"}, tools
+        assert tools == {"memory_store", "memory_get", "memory_search", "session_checkpoint", "session_resume", "error_store", "error_search", "git_overview", "git_findings", "git_explain", "git_preflight", "git_onboarding"}, tools
 
         async def call(tool, **request):
             result = await client.call_tool(tool, {"request": request})
             assert not result.is_error and result.structured_content is not None, result
             return result.structured_content
+
+        for tool, args in (
+            ("git_overview", {}),
+            ("git_onboarding", {}),
+            ("git_preflight", {"files":["pyproject.toml"]}),
+            ("git_findings", {"kind": "manifest"}),
+            ("git_explain", {"file": "pyproject.toml"}),
+        ):
+            result = await client.call_tool(tool, args)
+            assert not result.is_error and result.structured_content["items"], result
+            assert "pending.py" not in str(result.structured_content), result
+        print("PASS: all five Git tools read the saved scan without staged additions")
 
         decision = await call("memory_get", decision_id=1)
         assert decision["title"] == "Preview SQLite" and decision["status"] == "available", decision
@@ -66,6 +78,9 @@ async def verify():
         receipt = await call("session_checkpoint", request_key="preview-artifact", objective="Verify installed package",
                              remaining=["Review release evidence"], decision_ids=[1])
         resumed = await call("session_resume", checkpoint_id=receipt["checkpoint_id"])
+        assert "changes" not in resumed
+        delta = await call("session_resume", checkpoint_id=receipt["checkpoint_id"], include_changes=True)
+        assert delta["changes"]["commit_count"] == 0, delta
         assert resumed["checkpoint"]["remaining"] == ["Review release evidence"], resumed
         assert [item["decision_id"] for item in resumed["decisions"]] == [1], resumed
         print(f"{platform.system()} {platform.release()}, Python {platform.python_version()}, "
@@ -138,17 +153,30 @@ def check_install(uv: str, artifact: Path, python: str) -> None:
         run([uv, "pip", "check", "--python", interpreter], project, env)
         env.update(LOCALAPPDATA=str(root), XDG_DATA_HOME=str(root), HOME=str(root))
         run(["git", "init", "--quiet"], project, env)
+        (project / "pyproject.toml").write_bytes(b'[project]\ndependencies=["redis"]\n')
+        run(["git", "add", "pyproject.toml"], project, env)
         run(["git", "-c", "user.name=AgentMemory Check", "-c", "user.email=check@example.invalid",
              "-c", "commit.gpgsign=false", "-c", "core.hooksPath=missing-hooks", "commit", "-qm", "Package test",
-             "--allow-empty"], project, env)
+             ], project, env)
         run([cli, "--help"], project, env)
         run([server, "--help"], project, env)
         doctor = run([cli, "doctor", "--mcp"], project, env)
-        assert "[PASS] MCP stdio" in doctor and "7 required tools" in doctor and not database.exists(), doctor
+        assert "[PASS] MCP stdio" in doctor and "12 required tools" in doctor and not database.exists(), doctor
         saved = run([cli, "add", "--title", "Preview SQLite", "--body", "Keep package test memory local."], project, env)
         assert saved == "Saved decision 1", saved
         retrieved = run([cli, "get", "--id", "1"], project, env)
         assert "Preview SQLite" in retrieved and "Keep package test memory local." in retrieved, retrieved
+        (project / "pending.py").write_bytes(b"import redis")
+        run(["git", "add", "pending.py"], project, env)
+        (project / "pending.py").write_bytes(b"import sqlite3")
+        run([cli, "git", "scan", "--json"], project, env)
+        assert json.loads(run([cli, "git", "packages", "--json"], project, env))["packages"]
+        assert json.loads(run([cli, "git", "compare", "--json"], project, env))["state"] == "no_baseline"
+        preview = json.loads(run([cli, "git", "scan", "--uncommitted", "--json"], project, env))
+        staged = [item for item in preview["items"] if item["path"] == "pending.py"]
+        assert len(staged) == 1 and staged[0]["change"] == "Staged addition", preview
+        assert staged[0]["imports"] == ["redis"], preview
+        print("PASS: staged preview uses the index after a working copy edit", flush=True)
         rule = project / "rule.toml"
         rule.write_text('''version=2
 name="review"

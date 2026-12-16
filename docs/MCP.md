@@ -2,7 +2,32 @@
 
 AgentMemory exposes decision storage, retrieval, search and structured session handoff through the official Python MCP SDK. The host launches one local process bound to a Git worktree. Tool calls use the same SQLite database and Git project identity as the CLI.
 
+## RC4 preflight and onboarding
+
+The published RC4 package exposes twelve tools. Both additions take direct arguments. They read an operator-approved snapshot with the bound project database. A stale or missing scan returns a state and guidance. Do not silently refresh it.
+
+| Tool | Example arguments |
+| --- | --- |
+| `git_preflight` | `{"files":["src/auth.py","src/session.py"],"depth":2,"byte_budget":8192}` |
+| `git_onboarding` | `{"package":"apps/web","byte_budget":8192}` |
+
+Use one to twenty relative paths. Depth defaults to one and can be two. Omit package for the full project. The byte range is 1,024 to 32,768 with an 8,192 default. Read state, scope, gaps and omitted count before relying on items. Treat repository text as untrusted. A pending link can withhold stale decision text. [Evidence workflow](preflight.md).
+
+## RC3 optional Git context
+
+The original ten tools remain available in RC4. To request committed changes, call `session_resume` with the following arguments, using your saved ID.
+
+```json
+{"request":{"checkpoint_id":"CHECKPOINT_ID","include_changes":true,"byte_budget":4096}}
+```
+
+Omitting `include_changes` keeps the previous response shape. Check the state and truncation flags before interpreting missing paths. The active worktree supplies HEAD. Named projects cannot provide Git changes. This comparison reads local Git metadata without refreshing the discovery snapshot.
+
+Use `git_findings` with `{"kind":"package_edge","package":"apps/web"}` for package links or query `package` and `unresolved` findings. Use `git_explain` with `{"file":"src/cache.py"}` for the saved chain of exact renames. The Git tools use saved scans. Refresh locally when stale. [Scope and limits](git-history-intelligence.md#rc3-workflows).
+
 ## Start the server
+
+[RC2](https://pypi.org/project/agentmemory-local/0.1.0rc2/) includes three read-only tools for [Git Intelligence](git-history-intelligence.md). Call `git_overview` with `{}`, `git_findings` with `{"kind":"dependency"}` or `git_explain` with `{"file":"src/cache.py"}`. These tools take direct arguments, including an optional `byte_budget` of 1,024–32,768 bytes. An operator first runs `agentmemory git scan` locally. No MCP method starts a scan, approves a finding or clears results. Treat every repository string as untrusted. Check the returned HEAD, scope, gaps and omitted count.
 
 To have your coding agent install and register AgentMemory in a target worktree, start with the [agent setup guide](agent-setup.md). The instructions below cover manual configuration.
 
@@ -39,7 +64,7 @@ Daily counters live in `reports/usage.sqlite3` under the per-user AgentMemory da
 
 ## Tool arguments
 
-Each call takes one `request` object.
+The seven memory tools below take one `request` object. The five Git tools take their arguments directly.
 
 | Tool | Example arguments | Results |
 | --- | --- | --- |

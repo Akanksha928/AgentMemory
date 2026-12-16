@@ -1,6 +1,33 @@
 # Changelog
 
-## Unreleased — v0.1.0rc1
+## Unreleased
+
+## v0.1.0rc4 (candidate)
+
+- Add read-only preflight and onboarding reports over MCP, CLI and the local dashboard.
+- Link decisions to commits and errors, retain prior revision links and flag carried links for review.
+- Inspect two levels of potential impact, co-changes, hotspots, possible inversions and test hints.
+- Refresh existing discovery caches once. Review the migration and backup steps before upgrading.
+
+## v0.1.0rc3
+
+- Show committed changes since a checkpoint in the dashboard, CLI and opt-in MCP resume.
+- Compare consecutive compatible Git scans and trace chains of exact file renames.
+- Map npm, pnpm and uv workspace members and local dependency hints.
+- Add a reproducible Git context benchmark and separate RC and stable publication gates.
+- Refresh existing Git scans once for the new cache format. Saved decisions remain available.
+
+## v0.1.0rc2
+
+- Preview newly staged files with `git scan --uncommitted` before committing, even when the working copy has changed again.
+- Discover existing projects with a consent-based scan of committed source and Git history. Trace additions, removals and reversions, check file activity and inspect likely test relationships.
+- Review evidence in the CLI or dashboard. Save reviewed decisions, link existing records, record verified fixes or dismiss candidates.
+- Retrieve bounded Git evidence through three read-only MCP tools. Existing search and resume continue to use saved memory.
+- Use Quick start and Agents to check local client registrations and verify the installed MCP server.
+
+See the [Git Intelligence guide](docs/git-history-intelligence.md) for limits, review semantics and removal instructions.
+
+## v0.1.0rc1
 
 First Codex release candidate. The package version is 0.1.0rc1.
 

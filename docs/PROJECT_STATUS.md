@@ -1,10 +1,34 @@
 # Project status
 
-Updated **2026-12-15**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
+Updated **2026-12-16**. Current development **Phase 3 — Intelligent and Reliable Memory**. Phase 2 host validation continues.
+
+## RC4 release
+
+[GitHub pre-release](https://github.com/emirhannavdar/AgentMemory/releases/tag/v0.1.0rc4) · [TestPyPI](https://test.pypi.org/project/agentmemory-local/0.1.0rc4/) · [PyPI](https://pypi.org/project/agentmemory-local/0.1.0rc4/)
+
+Commit `df7dadd0b588e6ba3dcc8f0bd0c028e180047869` passed [validation on Windows, Linux and macOS](https://github.com/emirhannavdar/AgentMemory/actions/runs/49771661507). [TestPyPI](https://github.com/emirhannavdar/AgentMemory/actions/runs/49778730290) and [PyPI](https://github.com/emirhannavdar/AgentMemory/actions/runs/49779063022) verified both distributions in clean environments. The downloaded wheel and source hashes matched the [release manifest](https://github.com/emirhannavdar/AgentMemory/releases/download/v0.1.0rc4/SHA256SUMS) across both indexes and GitHub.
+
+Two live Codex sessions on Windows used the validated wheel. The first called onboarding and saved a decision, error and checkpoint. The second recovered the decision, next step and solution, then matched the decision to the intended file with preflight. Separate MCP checks confirmed stale evidence protection and independent clone isolation. A clean Windows PyPI install passed doctor with twelve tools and a current preflight report. Live Claude Code and Cursor handoffs remain unverified.
+
+## RC4 local verification
+
+Windows 11 and Python 3.12.15 passed the isolated Codex setup and repeatability checks. The wheel and source distribution each passed a clean CLI and MCP probe with twelve tools, including the two read-only reports. An RC3 database retained a saved decision after refresh and the earlier backup restored independently. The local dependency audit reported no known vulnerabilities in 50 runtime packages.
+
+## RC4 features
+
+[Preflight and onboarding](preflight.md) add two read-only MCP tools. CLI and Dashboard share the same reports. [Architecture](decisions/0012-preflight.md) · [Benchmark](preflight-benchmark.md) · [Release checklist](rc4-checklist.md). Hosted checks and live client verification remain separate.
+
+## RC3 release
+
+[Published RC3](https://pypi.org/project/agentmemory-local/0.1.0rc3/) includes [checkpoint changes, scan comparisons, exact renames and workspaces](git-history-intelligence.md#rc3-workflows). Review [context measurements](git-context-benchmark.md), then follow the [release runbook](publishing.md). Hosted validation, a live client handoff and publication are separate milestones. [Stable criteria](stable-release-checklist.md).
 
 ## Completed
 
-- Prepared the 0.1.0rc1 distribution and manual [release pipeline](publishing.md). The local Windows Codex handoff used the recorded checkpoint ID and recovered a decision, solution and next action in a fresh authenticated session. An ID-free resume was rejected. Hosted checks, a final repository-link installation and index uploads require the maintainer's release steps. Claude Code and Cursor require login for live validation.
+- **RC2 launch** — [Announcement](https://github.com/emirhannavdar/AgentMemory/discussions/52), [walkthrough](redis-walkthrough.md) and [contribution map](../CONTRIBUTING.md#contribution-map). The local demo uses the published package and a disposable project. The [launch kit](launch.md) contains drafts for external communities.
+
+- **Git History Intelligence ([published RC2](preview-release.md#published-rc2))** adds opt-in discovery, worktree-specific maps, human review and three read-only MCP tools. [Scope and measured limitations](git-history-intelligence.md) and [architecture](decisions/0011-git-discovery.md). RC1 predates this feature. The temporary preview reads newly staged files from the index, even after further edits.
+
+- Prepared the 0.1.0rc1 distribution and manual [release pipeline](publishing.md). The local Windows Codex handoff used the recorded checkpoint ID and recovered a decision, solution and next action in a fresh authenticated session. An ID-free resume was rejected. Claude Code and Cursor require login for live validation.
 
 - Added shared read-only memory health checks, CLI JSON, dashboard review links, local version 2 plugin management and three example plugins. [Health benchmark](memory-health.md) and [plugin guide](plugins.md).
 
@@ -91,18 +115,19 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 - **Codex source preview:** The [authenticated Windows check](preview-release.md#authenticated-windows-preview-attempt) recovered a decision and checkpoint in a fresh session. A later [Windows approval-flow check](preview-release.md#windows-setup-with-command-approval) verified a sandboxed `doctor --mcp` and Codex registration after command-level approval. A bare link elicited a clarification.
 - **Host and platform validation:** Hosted core and clean setup checks passed on Windows, Linux and macOS. Codex read, wrote and resumed memory in Windows tests. Claude Code reported a connected MCP server. Authenticated Claude Code decision and checkpoint calls are deferred. [Hosted CI run](https://github.com/emirhannavdar/AgentMemory/actions/runs/49265449781)
 - **Retrieval validation:** Improve rejection of unrelated queries in semantic and hybrid search using a separate tuning set. Measure whether reducing first-query vector-cache population time helps on representative projects. Extend handoff measurements to other workflows and host-reported tokens, and measure precision of the 70% word-overlap threshold on real projects.
-- **Release preparation:** Confirm core CI, complete the authenticated demo on `3ea03f3` and review the guides before requesting approval for the GitHub preview. Confirm name eligibility before the later PyPI release.
+- **Published RC2:** Both distributions passed three-platform checks. The [release record](preview-release.md#published-rc2) separates package verification from authenticated agent sessions.
+
 - **Local dashboard:** The [dashboard command](../README.md#open-the-local-dashboard) serves one project on loopback with a per-launch access token. Title and body edits use the storage revision guard and preserve previous versions. Search runs on the loaded snapshot. Refresh to recheck evidence and reload sessions.
 - **Project recall:** CLI, dashboard and MCP share explicit error/solution pairs. Recent checkpoint references adjust search rank, and the dashboard and CLI suggest similar decisions using word overlap. The dashboard checks candidate revisions before archiving conflicting alternatives in one transaction.
-- **Cursor:** Windows setup created the ignored workspace registration. An SDK client launched its configured command, listed seven tools and recovered a synthetic solution. Live editor handoff remains pending.
+- **Cursor:** Windows setup created the ignored workspace registration. An SDK client launched its configured command, listed seven tools on the earlier build and recovered a synthetic solution. Live editor handoff remains pending.
 - **Local exports:** The [export command](../README.md#export-project-decisions) writes project-scoped Markdown, JSONL or a versioned TOML template. It shares the CLI search review rules, checks for secrets and publishes complete files without overwriting existing destinations. Templates are data-only and require an explicit path.
 - **Error similarity and dashboard downloads:** CLI, MCP and dashboard support normalized error comparison with numeric code matching. The browser downloads Markdown and JSONL snapshots of eligible decisions through the local authenticated API. Templates stay CLI-only.
 - **Project storage:** The [storage panel](database-backup.md#one-project-from-the-dashboard) reports project payload sizes and creates single-project SQLite backups. Restore creates a separate file. A two-project WAL fixture verified project isolation, revision history, Git evidence, positions, archived decisions, checkpoints, error memory, cached embeddings and FTS5 search.
-- **Dashboard usage reports:** Local daily counters cover all seven MCP tools. [Usage reports](MCP.md#usage-reports) show measured response bytes, estimated tokens, tool totals and a CSV breakdown. A synthetic search on Windows dropped from 3,658 to 776 bytes at a 1,024-byte budget. The dashboard and CSV agreed on 2,882 bytes saved.
+- **Dashboard usage reports:** Local daily counters cover all ten MCP tools. [Usage reports](MCP.md#usage-reports) show measured response bytes, estimated tokens, tool totals and a CSV breakdown. A synthetic search on Windows dropped from 3,658 to 776 bytes at a 1,024-byte budget. The dashboard and CSV agreed on 2,882 bytes saved.
 - **Ecosystem and product validation:** Additional hosts, user interviews, competitor comparisons and further plugin types remain pending.
 - **Research limitations:** Public GitHub API rate limits left some contributor, commit and release fields unknown.
 
-## Decisions
+## Original planning decisions
 
 - **Existing or accepted baseline:** repository is currently named AgentMemory and contains an MIT LICENSE. User-set objectives include local data and zero mandatory infrastructure spend.
 - **Proposed:** local modular monolith, Python/SQLite/FTS5, one private store per user with project-bound access, stdio MCP and the five-tool minimum, explicit writes and immutable revisions, and conservative Git/file evidence validation. See the [ADR index](README.md#architecture-decision-records).
@@ -110,10 +135,8 @@ An `update` without `--evidence` keeps the current evidence. After reviewing a c
 
 ## Known risks and open questions
 
-Closest competitors may match usability and quality. Explicit capture may be skipped. Windows path, permission and tool process behavior need live testing. Git evidence shows contextual compatibility and can have false review signals. Current project storage gives no protection against other code running with the same filesystem permissions. Token savings, install speed and cross-agent correctness are unmeasured. Decide whether to prioritize explicit Git-aware handoff, whether to accept the single-store isolation model, trial names and the acceptable first-host release boundary.
+File changes can trigger unnecessary reviews. Processes with the same filesystem permissions can access the database. Synthetic benchmarks cannot establish token savings on real client sessions. Cross-client behavior still needs independent field reports.
 
 ## Next recommended actions
 
-Verify hosted CI and repeat the live Codex handoff on the final published revision. Keep the local working-tree candidate separate from earlier package evidence.
-
-Repeat the authenticated, repository-link Codex handoff from a clean installation before publishing the source preview. Run the same synthetic comparison with Continuity, Totem and deja-vu before making differentiation claims. Conduct exact name checks before package publishing.
+Collect reproducible reports from the [Redis walkthrough](redis-walkthrough.md). Test Claude Code and Cursor when credentials are available. Use the same synthetic fixtures for any future product comparisons.

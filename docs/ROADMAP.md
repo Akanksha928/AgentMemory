@@ -1,8 +1,27 @@
 # Roadmap
 
+## From RC4 to 0.1.0
+
+[RC4](PROJECT_STATUS.md#rc4-release) shipped [pre-change reviews](preflight.md). Before a stable release, collect reproducible reports on setup, missing evidence and stale decisions. Prioritize data loss, cross-project leakage and incorrect evidence over feature requests. Recheck upgrades and restores against the final build. Track live client coverage separately in the [stable checklist](stable-release-checklist.md).
+
+Future work includes architecture layers, wider branch scope and partial inversions. [Release checklist](rc4-checklist.md).
+
+## Git Intelligence contribution tracks
+
+| Area | Next outcome |
+| --- | --- |
+| Evidence | [Exercise rewritten and shallow history](https://github.com/emirhannavdar/AgentMemory/issues/45) before trusting an old scan. |
+| Context | [Extend context measurements](https://github.com/emirhannavdar/AgentMemory/issues/36) and keep unknown reasons distinct from omitted answers. |
+| Coverage | Improve package-level evidence for monorepos and surface gaps in static analysis. |
+| Usability | Help newcomers reproduce a scan and inspect the evidence without sharing private repository data. |
+
+Find [open contribution tasks](https://github.com/emirhannavdar/AgentMemory/issues) or [propose a workflow](https://github.com/emirhannavdar/AgentMemory/discussions/categories/ideas). These are directions for contributors, without a promised release date.
+
 ## Current preview milestone
 
-The local candidate includes [health reports](memory-health.md), [TOML plugins](plugins.md), error management, project preferences and scheduled backups. The remaining release gates are tracked in the [preview checklist](preview-release.md). The original planning milestones below provide historical context.
+Git discovery shipped in [RC2](https://pypi.org/project/agentmemory-local/0.1.0rc2/). RC3 adds workspace maps, exact rename chains, scan comparisons and checkpoint changes. Extend the [budget benchmark](git-context-benchmark.md) to larger mixed-language histories and check the [stable criteria](stable-release-checklist.md). Keep scan consent local. [Implementation and limitations](git-history-intelligence.md)
+
+RC2 includes [health reports](memory-health.md), [TOML plugins](plugins.md), error management, project preferences and scheduled backups. See the release evidence and outstanding client checks in the [preview checklist](preview-release.md). The original planning milestones below provide historical context.
 
 Planning baseline 2026-12-11. Delivery and performance targets are proposals. The core has a zero mandatory infrastructure budget.
 
